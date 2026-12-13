@@ -23,6 +23,7 @@ _EFFECT_EXIT = {Effect.ALLOW: EXIT_ALLOW, Effect.DENY: EXIT_DENY, Effect.ASK: EX
 PolicyArg = Annotated[Path, typer.Argument(help="Policy YAML file.")]
 RoleOpt = Annotated[str, typer.Option("--role", help="Role of the calling agent.")]
 ToolOpt = Annotated[str, typer.Option("--tool", help="Tool name, for example fs.write.")]
+JsonOpt = Annotated[bool, typer.Option("--json", help="Print the decision as JSON.")]
 ArgsOpt = Annotated[str, typer.Option("--args", help="Tool arguments as a JSON object.")]
 DepthOpt = Annotated[int, typer.Option("--depth", min=0, help="Delegation depth of the agent.")]
 ParentRoleOpt = Annotated[str | None, typer.Option("--parent-role", help="Role of the parent.")]

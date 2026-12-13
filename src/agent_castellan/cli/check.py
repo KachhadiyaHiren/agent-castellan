@@ -9,6 +9,7 @@ from ._common import (
     ArgsOpt,
     BehalfOpt,
     DepthOpt,
+    JsonOpt,
     ParentRoleOpt,
     PolicyArg,
     RoleOpt,
@@ -26,6 +27,7 @@ def check(
     policy: PolicyArg,
     role: RoleOpt,
     tool: ToolOpt,
+    json_output: JsonOpt = False,
     args: ArgsOpt = "{}",
     depth: DepthOpt = 0,
     parent_role: ParentRoleOpt = None,
@@ -35,7 +37,9 @@ def check(
     loaded = load_policy_or_exit(policy)
     call = ToolCall(tool=tool, args=parse_args(args))
     decision = decide(loaded, build_principal(role, depth, parent_role, on_behalf_of), call)
-    typer.echo(decision_line(decision))
+    typer.echo(
+        decision.model_dump_json(exclude={"trace"}) if json_output else decision_line(decision)
+    )
     raise typer.Exit(exit_code_for(decision.effect))
 
 

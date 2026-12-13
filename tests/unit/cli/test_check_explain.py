@@ -134,3 +134,16 @@ def test_explain_prints_trace_table_and_uses_check_exit_codes(
 def test_explain_bad_args(invoke: Invoke, fake_policy: list[Path], policy_file: Path) -> None:
     result = invoke("explain", str(policy_file), "--role", "r", "--tool", "t", "--args", "nope")
     assert result.exit_code == 3
+
+
+@pytest.mark.parametrize("command", ["check", "explain"])
+def test_json_decision(
+    invoke: Invoke, fake_policy: list[Path], policy_file: Path, command: str
+) -> None:
+    import json
+
+    result = invoke(command, str(policy_file), "--role", "coder", "--tool", "fs.write", "--json")
+    assert result.exit_code == 2
+    data = json.loads(result.output)
+    assert data["effect"] == "ask"
+    assert bool(data.get("trace")) == (command == "explain")

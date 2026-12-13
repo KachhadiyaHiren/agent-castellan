@@ -11,6 +11,7 @@ from ._common import (
     ArgsOpt,
     BehalfOpt,
     DepthOpt,
+    JsonOpt,
     ParentRoleOpt,
     PolicyArg,
     RoleOpt,
@@ -28,6 +29,7 @@ def explain(
     policy: PolicyArg,
     role: RoleOpt,
     tool: ToolOpt,
+    json_output: JsonOpt = False,
     args: ArgsOpt = "{}",
     depth: DepthOpt = 0,
     parent_role: ParentRoleOpt = None,
@@ -38,6 +40,9 @@ def explain(
     call = ToolCall(tool=tool, args=parse_args(args))
     decision = decide(loaded, build_principal(role, depth, parent_role, on_behalf_of), call)
 
+    if json_output:
+        typer.echo(decision.model_dump_json())
+        raise typer.Exit(exit_code_for(decision.effect))
     console = Console(highlight=False)
     console.print(decision_line(decision), markup=False)
     table = Table(title="Rule trace")
