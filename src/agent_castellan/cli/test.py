@@ -56,7 +56,7 @@ class TestFileSpec(BaseModel):
     __test__ = False
     model_config = ConfigDict(extra="forbid")
     policy: str
-    cases: list[CaseSpec]
+    cases: list[CaseSpec] = Field(min_length=1)
 
 
 @dataclass
@@ -115,7 +115,7 @@ def run_test_file(path: Path) -> FileResult:
         policy = loader.load_policy(path.parent / spec.policy)
         decider = engine.PolicyEngine(policy)
         result.cases = [_run_case(decider, case) for case in spec.cases]
-    except (OSError, YAMLError, ValidationError, CastellanError) as exc:
+    except (OSError, UnicodeError, YAMLError, ValidationError, CastellanError) as exc:
         result.error = str(exc)
     except NotImplementedError:
         result.error = "the policy loader or engine is not implemented yet"

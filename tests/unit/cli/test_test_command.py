@@ -152,3 +152,15 @@ def test_unimplemented_loader_is_reported(
     result = invoke("test", str(write(tmp_path, "t.yaml", PASSING)))
     assert result.exit_code == 1
     assert "not implemented" in result.output
+
+
+@pytest.mark.parametrize("content", [b"policy: team.yaml\ncases: []", b"\xff"])
+def test_invalid_suite_reports_error(
+    invoke: Invoke, tmp_path: Path, content: bytes, fake_policy: list[Path]
+) -> None:
+    path = tmp_path / "suite.yaml"
+    path.write_bytes(content)
+    report = tmp_path / "results.xml"
+    result = invoke("test", str(path), "--junit", str(report))
+    assert result.exit_code == 1
+    assert "<error " in report.read_text()
