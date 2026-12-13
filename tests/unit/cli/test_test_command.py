@@ -164,3 +164,15 @@ def test_invalid_suite_reports_error(
     result = invoke("test", str(path), "--junit", str(report))
     assert result.exit_code == 1
     assert "<error " in report.read_text()
+
+
+def test_junit_destination(invoke: Invoke, tmp_path: Path, fake_policy: list[Path]) -> None:
+    suite = tmp_path / "suite.yaml"
+    suite.write_text(PASSING)
+    report = tmp_path / "reports" / "results.xml"
+    args = ("test", str(suite), "--junit")
+    assert invoke(*args, str(report)).exit_code == 0
+    assert report.is_file()
+    result = invoke(*args, str(report / "nested.xml"))
+    assert result.exit_code == 3
+    assert "cannot write JUnit report" in result.output

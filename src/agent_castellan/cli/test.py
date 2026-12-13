@@ -16,6 +16,7 @@ from ruamel.yaml.error import YAMLError
 from ..errors import CastellanError
 from ..models import Effect, Principal, ToolCall
 from ..policy import engine, loader
+from ._common import fail
 
 
 class AgentSpec(BaseModel):
@@ -182,7 +183,11 @@ def run_tests(
     typer.echo(f"\n=== {', '.join(parts)} in {elapsed:.2f}s ===")
 
     if junit is not None:
-        _write_junit(results, junit, elapsed)
+        try:
+            junit.parent.mkdir(parents=True, exist_ok=True)
+            _write_junit(results, junit, elapsed)
+        except OSError as exc:
+            fail(f"cannot write JUnit report {junit}: {exc}")
     raise typer.Exit(1 if failed or errored else 0)
 
 
