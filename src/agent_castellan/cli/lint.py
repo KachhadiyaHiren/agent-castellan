@@ -45,6 +45,7 @@ def _render(findings: list[analysis.Finding], fmt: OutputFormat, file: str) -> l
 
 def lint(
     policy: PolicyArg,
+    strict: Annotated[bool, typer.Option("--strict", help="Fail on warnings too.")] = False,
     format: Annotated[OutputFormat, typer.Option("--format", help="Output format.")] = (
         OutputFormat.TEXT
     ),
@@ -59,7 +60,11 @@ def lint(
         fail(str(exc))
     for line in _render(findings, format, str(policy)):
         typer.echo(line)
-    raise typer.Exit(1 if any(f.severity == "error" for f in findings) else 0)
+    raise typer.Exit(
+        1
+        if any(f.severity == "error" or (strict and f.severity == "warning") for f in findings)
+        else 0
+    )
 
 
 _HELP = (

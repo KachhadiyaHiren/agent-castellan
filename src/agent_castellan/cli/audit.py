@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated
 
@@ -10,7 +12,7 @@ from pydantic import ValidationError
 
 from ..audit import verify as audit_verify
 from ..errors import CastellanError
-from ..models import AuditEntry
+from ..models import AuditEntry, Effect
 from ._common import fail
 
 audit_app = typer.Typer(help="Verify and tail audit logs.", no_args_is_help=True)
@@ -34,33 +36,39 @@ def verify(file: FileArg) -> None:
     raise typer.Exit(1)
 
 
-def _read_entries(file: Path) -> list[AuditEntry]:
+def _read_entries(file: Path) -> Iterator[AuditEntry]:
     try:
-        lines = file.read_text(encoding="utf-8").splitlines()
+        with file.open("rb") as stream:
+            for number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    yield AuditEntry.model_validate_json(line)
+                except ValidationError:
+                    fail(f"{file}:{number}: not a valid audit entry")
     except OSError as exc:
         fail(str(exc))
-    entries: list[AuditEntry] = []
-    for number, line in enumerate(lines, start=1):
-        if not line.strip():
-            continue
-        try:
-            entries.append(AuditEntry.model_validate_json(line))
-        except ValidationError:
-            fail(f"{file}:{number}: not a valid audit entry")
-    return entries
 
 
 @audit_app.command("tail")
 def tail(
     file: FileArg,
     run: Annotated[str | None, typer.Option("--run", help="Only entries of this run id.")] = None,
+    tool: Annotated[str | None, typer.Option("--tool", help="Exact tool name.")] = None,
+    role: Annotated[str | None, typer.Option("--role", help="Exact agent role.")] = None,
+    effect: Annotated[Effect | None, typer.Option("--effect", help="Decision effect.")] = None,
     lines: Annotated[int, typer.Option("-n", "--lines", min=1, help="Entries to show.")] = 20,
 ) -> None:
     """Show the most recent audit entries, optionally for one run."""
-    entries = _read_entries(file)
-    if run is not None:
-        entries = [e for e in entries if e.principal.run_id == run]
-    for e in entries[-lines:]:
+    entries = (
+        e
+        for e in _read_entries(file)
+        if (run is None or e.principal.run_id == run)
+        and (tool is None or e.call.tool == tool)
+        and (role is None or e.principal.role == role)
+        and (effect is None or e.decision.effect == effect)
+    )
+    for e in deque(entries, maxlen=lines):
         rule = e.decision.rule_id or "-"
         typer.echo(
             f"{e.seq} {e.at.isoformat()} run={e.principal.run_id} agent={e.principal.agent_id} "

@@ -134,3 +134,37 @@ def test_explain_prints_trace_table_and_uses_check_exit_codes(
 def test_explain_bad_args(invoke: Invoke, fake_policy: list[Path], policy_file: Path) -> None:
     result = invoke("explain", str(policy_file), "--role", "r", "--tool", "t", "--args", "nope")
     assert result.exit_code == 3
+
+
+@pytest.mark.parametrize("command", ["check", "explain"])
+def test_json_decision(
+    invoke: Invoke, fake_policy: list[Path], policy_file: Path, command: str
+) -> None:
+    import json
+
+    result = invoke(command, str(policy_file), "--role", "coder", "--tool", "fs.write", "--json")
+    assert result.exit_code == 2
+    data = json.loads(result.output)
+    assert data["effect"] == "ask"
+    assert bool(data.get("trace")) == (command == "explain")
+
+
+def test_stdin_args(runner: Any, policy_file: Path) -> None:
+    from agent_castellan.cli.app import app
+
+    policy_file.write_text(
+        "version: 1\nrules: [{id: ok, tools: [read], when: {args.x: {eq: 1}}, effect: allow}]"
+    )
+    args = ["check", str(policy_file), "--role", "coder", "--tool", "read", "--args", "-"]
+    result = runner.invoke(app, args, input='{"x":1}')
+    assert result.exit_code == 0, result.output
+    assert runner.invoke(app, args, input="[]").exit_code == 3
+
+
+@pytest.mark.parametrize("bad", ['{"a":{"x":1,"x":2}}', '{"x":NaN}', '{"x":1e999}'])
+def test_ambiguous_args(
+    invoke: Invoke, policy_file: Path, fake_policy: list[Path], bad: str
+) -> None:
+    result = invoke("check", str(policy_file), "--role", "r", "--tool", "read", "--args", bad)
+    assert result.exit_code == 3
+    assert "--args" in result.output

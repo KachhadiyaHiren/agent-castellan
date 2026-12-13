@@ -109,3 +109,24 @@ def test_tail_rejects_garbage_line(invoke: Invoke, tmp_path: Path) -> None:
     result = invoke("audit", "tail", str(path))
     assert result.exit_code == 3
     assert f"{path}:1" in result.output
+
+
+def test_tail_streams_before_limit(
+    invoke: Invoke, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = make_log(tmp_path)
+    monkeypatch.delattr(Path, "read_text")
+    result = invoke("audit", "tail", str(path), "--run", "run-a", "-n", "1")
+    assert result.exit_code == 0
+    assert result.output.startswith("4 ")
+
+
+def test_tail_combines_filters(invoke: Invoke, tmp_path: Path) -> None:
+    args = ("audit", "tail", str(make_log(tmp_path)), "--tool", "fs.read", "-n", "1")
+    result = invoke(*args, "--effect", "allow", "--role", "coder")
+    assert result.exit_code == 0
+    assert result.output.startswith("4 ")
+    for flag, value in [("--effect", "ask"), ("--role", "planner"), ("--run", "run-b")]:
+        empty = invoke(*args, flag, value)
+        assert empty.exit_code == 0
+        assert empty.output == ""

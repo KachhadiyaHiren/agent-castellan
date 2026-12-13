@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+import sys
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -23,7 +25,8 @@ _EFFECT_EXIT = {Effect.ALLOW: EXIT_ALLOW, Effect.DENY: EXIT_DENY, Effect.ASK: EX
 PolicyArg = Annotated[Path, typer.Argument(help="Policy YAML file.")]
 RoleOpt = Annotated[str, typer.Option("--role", help="Role of the calling agent.")]
 ToolOpt = Annotated[str, typer.Option("--tool", help="Tool name, for example fs.write.")]
-ArgsOpt = Annotated[str, typer.Option("--args", help="Tool arguments as a JSON object.")]
+JsonOpt = Annotated[bool, typer.Option("--json", help="Print the decision as JSON.")]
+ArgsOpt = Annotated[str, typer.Option("--args", help="JSON object or - for stdin.")]
 DepthOpt = Annotated[int, typer.Option("--depth", min=0, help="Delegation depth of the agent.")]
 ParentRoleOpt = Annotated[str | None, typer.Option("--parent-role", help="Role of the parent.")]
 BehalfOpt = Annotated[str | None, typer.Option("--on-behalf-of", help="End-user id.")]
@@ -50,11 +53,36 @@ def load_policy_or_exit(path: Path) -> Policy:
         fail(str(exc))
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def _finite_number(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("numbers must be finite")
+    return value
+
+
 def parse_args(text: str) -> dict[str, Any]:
     """Parse the `--args` option; it must be a JSON object."""
     try:
-        value = json.loads(text)
-    except json.JSONDecodeError as exc:
+        if text == "-":
+            text = sys.stdin.read()
+        value = json.loads(
+            text,
+            object_pairs_hook=_unique_object,
+            parse_float=_finite_number,
+            parse_constant=_finite_number,
+        )
+    except OSError as exc:
+        fail(f"cannot read --args: {exc}")
+    except (ValueError, RecursionError) as exc:
         fail(f"--args is not valid JSON: {exc}")
     if not isinstance(value, dict):
         fail("--args must be a JSON object")

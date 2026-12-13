@@ -16,6 +16,7 @@ from ruamel.yaml.error import YAMLError
 from ..errors import CastellanError
 from ..models import Effect, Principal, ToolCall
 from ..policy import engine, loader
+from ._common import fail
 
 
 class AgentSpec(BaseModel):
@@ -56,7 +57,7 @@ class TestFileSpec(BaseModel):
     __test__ = False
     model_config = ConfigDict(extra="forbid")
     policy: str
-    cases: list[CaseSpec]
+    cases: list[CaseSpec] = Field(min_length=1)
 
 
 @dataclass
@@ -115,7 +116,7 @@ def run_test_file(path: Path) -> FileResult:
         policy = loader.load_policy(path.parent / spec.policy)
         decider = engine.PolicyEngine(policy)
         result.cases = [_run_case(decider, case) for case in spec.cases]
-    except (OSError, YAMLError, ValidationError, CastellanError) as exc:
+    except (OSError, UnicodeError, YAMLError, ValidationError, CastellanError) as exc:
         result.error = str(exc)
     except NotImplementedError:
         result.error = "the policy loader or engine is not implemented yet"
@@ -182,7 +183,11 @@ def run_tests(
     typer.echo(f"\n=== {', '.join(parts)} in {elapsed:.2f}s ===")
 
     if junit is not None:
-        _write_junit(results, junit, elapsed)
+        try:
+            junit.parent.mkdir(parents=True, exist_ok=True)
+            _write_junit(results, junit, elapsed)
+        except OSError as exc:
+            fail(f"cannot write JUnit report {junit}: {exc}")
     raise typer.Exit(1 if failed or errored else 0)
 
 

@@ -113,3 +113,12 @@ def test_linter_failures(
     result = invoke("lint", str(policy_file))
     assert result.exit_code == 3
     assert text in result.output
+
+
+def test_strict_warnings(invoke: Invoke, findings: list[Any], policy_file: Path) -> None:
+    args = ("lint", str(policy_file), "--strict", "--format", "json")
+    assert invoke(*args).exit_code == 0
+    findings.append(WARN)
+    result = invoke(*args)
+    assert result.exit_code == 1
+    assert json.loads(result.output)[0]["severity"] == "warning"
