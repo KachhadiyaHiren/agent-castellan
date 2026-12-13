@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -24,7 +25,7 @@ PolicyArg = Annotated[Path, typer.Argument(help="Policy YAML file.")]
 RoleOpt = Annotated[str, typer.Option("--role", help="Role of the calling agent.")]
 ToolOpt = Annotated[str, typer.Option("--tool", help="Tool name, for example fs.write.")]
 JsonOpt = Annotated[bool, typer.Option("--json", help="Print the decision as JSON.")]
-ArgsOpt = Annotated[str, typer.Option("--args", help="Tool arguments as a JSON object.")]
+ArgsOpt = Annotated[str, typer.Option("--args", help="JSON object or - for stdin.")]
 DepthOpt = Annotated[int, typer.Option("--depth", min=0, help="Delegation depth of the agent.")]
 ParentRoleOpt = Annotated[str | None, typer.Option("--parent-role", help="Role of the parent.")]
 BehalfOpt = Annotated[str | None, typer.Option("--on-behalf-of", help="End-user id.")]
@@ -54,7 +55,11 @@ def load_policy_or_exit(path: Path) -> Policy:
 def parse_args(text: str) -> dict[str, Any]:
     """Parse the `--args` option; it must be a JSON object."""
     try:
+        if text == "-":
+            text = sys.stdin.read()
         value = json.loads(text)
+    except OSError as exc:
+        fail(f"cannot read --args: {exc}")
     except json.JSONDecodeError as exc:
         fail(f"--args is not valid JSON: {exc}")
     if not isinstance(value, dict):

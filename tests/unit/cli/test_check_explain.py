@@ -147,3 +147,15 @@ def test_json_decision(
     data = json.loads(result.output)
     assert data["effect"] == "ask"
     assert bool(data.get("trace")) == (command == "explain")
+
+
+def test_stdin_args(runner: Any, policy_file: Path) -> None:
+    from agent_castellan.cli.app import app
+
+    policy_file.write_text(
+        "version: 1\nrules: [{id: ok, tools: [read], when: {args.x: {eq: 1}}, effect: allow}]"
+    )
+    args = ["check", str(policy_file), "--role", "coder", "--tool", "read", "--args", "-"]
+    result = runner.invoke(app, args, input='{"x":1}')
+    assert result.exit_code == 0, result.output
+    assert runner.invoke(app, args, input="[]").exit_code == 3
