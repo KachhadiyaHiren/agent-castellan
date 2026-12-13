@@ -159,3 +159,12 @@ def test_stdin_args(runner: Any, policy_file: Path) -> None:
     result = runner.invoke(app, args, input='{"x":1}')
     assert result.exit_code == 0, result.output
     assert runner.invoke(app, args, input="[]").exit_code == 3
+
+
+@pytest.mark.parametrize("bad", ['{"a":{"x":1,"x":2}}', '{"x":NaN}', '{"x":1e999}'])
+def test_ambiguous_args(
+    invoke: Invoke, policy_file: Path, fake_policy: list[Path], bad: str
+) -> None:
+    result = invoke("check", str(policy_file), "--role", "r", "--tool", "read", "--args", bad)
+    assert result.exit_code == 3
+    assert "--args" in result.output

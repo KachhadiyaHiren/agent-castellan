@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
@@ -52,15 +53,36 @@ def load_policy_or_exit(path: Path) -> Policy:
         fail(str(exc))
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def _finite_number(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("numbers must be finite")
+    return value
+
+
 def parse_args(text: str) -> dict[str, Any]:
     """Parse the `--args` option; it must be a JSON object."""
     try:
         if text == "-":
             text = sys.stdin.read()
-        value = json.loads(text)
+        value = json.loads(
+            text,
+            object_pairs_hook=_unique_object,
+            parse_float=_finite_number,
+            parse_constant=_finite_number,
+        )
     except OSError as exc:
         fail(f"cannot read --args: {exc}")
-    except json.JSONDecodeError as exc:
+    except (ValueError, RecursionError) as exc:
         fail(f"--args is not valid JSON: {exc}")
     if not isinstance(value, dict):
         fail("--args must be a JSON object")
