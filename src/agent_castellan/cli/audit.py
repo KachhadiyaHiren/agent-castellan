@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from ..audit import verify as audit_verify
 from ..errors import CastellanError
-from ..models import AuditEntry
+from ..models import AuditEntry, Effect
 from ._common import fail
 
 audit_app = typer.Typer(help="Verify and tail audit logs.", no_args_is_help=True)
@@ -54,10 +54,20 @@ def _read_entries(file: Path) -> Iterator[AuditEntry]:
 def tail(
     file: FileArg,
     run: Annotated[str | None, typer.Option("--run", help="Only entries of this run id.")] = None,
+    tool: Annotated[str | None, typer.Option("--tool", help="Exact tool name.")] = None,
+    role: Annotated[str | None, typer.Option("--role", help="Exact agent role.")] = None,
+    effect: Annotated[Effect | None, typer.Option("--effect", help="Decision effect.")] = None,
     lines: Annotated[int, typer.Option("-n", "--lines", min=1, help="Entries to show.")] = 20,
 ) -> None:
     """Show the most recent audit entries, optionally for one run."""
-    entries = (e for e in _read_entries(file) if run is None or e.principal.run_id == run)
+    entries = (
+        e
+        for e in _read_entries(file)
+        if (run is None or e.principal.run_id == run)
+        and (tool is None or e.call.tool == tool)
+        and (role is None or e.principal.role == role)
+        and (effect is None or e.decision.effect == effect)
+    )
     for e in deque(entries, maxlen=lines):
         rule = e.decision.rule_id or "-"
         typer.echo(
